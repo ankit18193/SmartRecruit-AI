@@ -19,25 +19,35 @@ const userRoutes = require("./routes/user.routes");
 
 const app = express();
 
+app.set("trust proxy", 1);
 
 connectDB();
 
+const normalizeOrigin = (url) => url.trim().replace(/\/+$/, "");
 
-const allowedOrigins = [
+const configuredOrigins = (process.env.FRONTEND_URL || "")
+  .split(",")
+  .map(normalizeOrigin)
+  .filter(Boolean);
+
+const allowedOrigins = Array.from(
+  new Set([
     "http://localhost:5173",
-    "https://smart-recruit-ai-weld.vercel.app", 
-  ];
-  
-  app.use(cors({
-    origin: function (origin, callback) {
-      if (!origin || allowedOrigins.includes(origin)) {
-        callback(null, true);
-      } else {
-        callback(new Error("Not allowed by CORS"));
-      }
-    },
-    credentials: true // Important for cookies/sessions
-  }));
+    "https://smart-recruit-ai-weld.vercel.app",
+    ...configuredOrigins,
+  ])
+);
+
+app.use(cors({
+  origin: function (origin, callback) {
+    if (!origin || allowedOrigins.includes(normalizeOrigin(origin))) {
+      callback(null, true);
+    } else {
+      callback(new Error("Not allowed by CORS"));
+    }
+  },
+  credentials: true // Important for cookies/sessions
+}));
   
   
 app.use(express.json());
@@ -70,6 +80,7 @@ app.use("/api/notifications", notificationRoutes);
 
 
 app.get("/", (req, res) => res.send("SmartRecruit API is running..."));
+app.get("/health", (req, res) => res.status(200).json({ status: "ok" }));
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`Server running on port ${PORT}`));

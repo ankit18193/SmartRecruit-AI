@@ -5,6 +5,7 @@ const path = require("path");
 
 const parseResume = require("../utils/parseResume.js");
 const { generateAIResponse } = require("../utils/ai.service.js");
+const { uploadResumeToStorage, removeLocalFile } = require("../utils/uploadResume.js");
 
 const Application = require("../models/Application.model.js");
 const Job = require("../models/job.model.js");
@@ -23,7 +24,7 @@ const router = express.Router();
 const uploadDir = path.join(__dirname, "../uploads");
 
 if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir);
+  fs.mkdirSync(uploadDir, { recursive: true });
 }
 
 const storage = multer.diskStorage({
@@ -53,7 +54,10 @@ router.post("/apply/:jobId", auth, role("candidate"), upload.single("resume"), a
     const jobId = req.params.jobId;
 
     const job = await Job.findById(jobId);
-    if (!job) return res.status(404).json({ message: "Job not found" });
+    if (!job) {
+      if (req.file) removeLocalFile(req.file.path);
+      return res.status(404).json({ message: "Job not found" });
+    }
 
     if (!req.file) return res.status(400).json({ message: "Resume file is required" });
 
@@ -63,7 +67,7 @@ router.post("/apply/:jobId", auth, role("candidate"), upload.single("resume"), a
     });
 
     if (existingApplication) {
-      fs.unlinkSync(req.file.path);
+      removeLocalFile(req.file.path);
       return res.status(400).json({ message: "You have already applied for this job" });
     }
 
@@ -123,16 +127,18 @@ Return ONLY a raw, valid JSON object. DO NOT include markdown formatting (like \
 
     } catch (aiErr) {
       console.error("AI/JSON Error:", aiErr.message);
-      fs.unlinkSync(req.file.path);
+      removeLocalFile(req.file.path);
       return res.status(500).json({
         message: "AI Analysis failed. Try again."
       });
     }
 
+    const resumeUrl = await uploadResumeToStorage(req.file, req);
+
     const application = await Application.create({
       candidateId: req.user.id,
       jobId: job._id,
-      resumeUrl: `${req.protocol}://${req.get("host")}/uploads/${req.file.filename}`,
+      resumeUrl,
       parsedResumeText: resumeText,
       candidateSkills: Array.isArray(parsedAI.skills) ? parsedAI.skills : [],
       fitmentScore: parsedAI.fitmentScore || 0,
@@ -172,6 +178,7 @@ Return ONLY a raw, valid JSON object. DO NOT include markdown formatting (like \
 
   } catch (error) {
     console.error("Application Route Error:", error);
+    if (req.file) removeLocalFile(req.file.path);
     res.status(500).json({
       message: "Server Error during application"
     });

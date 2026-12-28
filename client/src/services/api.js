@@ -1,7 +1,11 @@
 import axios from 'axios';
 
+export const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || 'https://smartrecruit-ai-8toz.onrender.com/api'
+).replace(/\/+$/, '');
+
 const API = axios.create({
-  baseURL: 'https://smartrecruit-ai-8toz.onrender.com/api',
+  baseURL: API_BASE_URL,
 });
 
 

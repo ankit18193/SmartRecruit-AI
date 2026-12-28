@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import API from '../services/api';
+import API, { API_BASE_URL } from '../services/api';
 import toast from 'react-hot-toast';
 import {
   UserPlus, Loader2, User, Mail, Lock,
@@ -68,10 +68,8 @@ const Signup = () => {
 
   
   const handleSocialLogin = (platform) => {
-    const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
-
     if (platform === 'Google') {
-      window.location.href = `${BASE_URL}/auth/google?role=${formData.role}`;
+      window.location.href = `${API_BASE_URL}/auth/google?role=${formData.role}`;
     } else if (platform === 'LinkedIn') {
       toast.success("LinkedIn coming soon!");
     }

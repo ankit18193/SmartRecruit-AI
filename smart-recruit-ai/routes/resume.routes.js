@@ -8,6 +8,7 @@ const Job = require("../models/job.model.js");
 
 const parseResume = require("../utils/parseResume.js");
 const { analyzeResume } = require("../utils/ai.service.js");
+const { uploadResumeToStorage, removeLocalFile } = require("../utils/uploadResume.js");
 
 const auth = require("../middleware/auth.middleware.js");
 const role = require("../middleware/role.middleware.js");
@@ -21,7 +22,7 @@ const router = express.Router();
 const uploadDir = path.join(__dirname, "../uploads");
 
 if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir);
+  fs.mkdirSync(uploadDir, { recursive: true });
 }
 
 const storage = multer.diskStorage({
@@ -54,12 +55,13 @@ router.post(
         
         const parsed = await analyzeResume(resumeText);
         console.log("🔥 FINAL PARSED DATA READY FOR DB");
-  
-        
+
+        const resumeUrl = await uploadResumeToStorage(req.file, req);
+
         const resume = await Resume.findOneAndUpdate(
           { candidateId: req.user.id },
           {
-            resumeUrl: `${req.protocol}://${req.get("host")}/uploads/${req.file.filename}`,
+            resumeUrl,
             fileName: req.file.originalname,
             parsedText: resumeText,
             
@@ -94,8 +96,8 @@ router.post(
         console.error("Resume Analyzer Error:", error.message);
         
         
-        if (req.file && fs.existsSync(req.file.path)) {
-          fs.unlinkSync(req.file.path);
+        if (req.file) {
+          removeLocalFile(req.file.path);
         }
   
         
